@@ -1,0 +1,10 @@
+{
+  "intervalo_min": 60,
+  "lote_inicial": 3,
+  "lote_max": 5,
+  "espera_job_seg": 1800,
+  "consulta_seg": 5,
+  "cooldown_h": 4,
+  "abrir_portal": true,
+  "sincronizar_vinculos": true
+}

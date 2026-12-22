@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/app.css">
+  <script defer src="/static/operacao.js"></script>
+  <title>Operação Automática · Sinai Connect</title>
+</head>
+<body>
+  <header class="topo">
+    <div class="largura navegacao">
+      <a class="marca" href="/">
+        <svg class="marca-icone" viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true">
+          <path d="M12 2.5C12 2.5 5.5 9.8 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 9.8 12 2.5 12 2.5Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+          <path d="M9.5 15.2a2.8 2.8 0 0 0 2.8 2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+        Sinai <span>Connect</span>
+      </a>
+      <nav class="nav-pills" aria-label="Menu principal">
+        <a href="/">Captura de faturas</a>
+        <a href="/operacao" aria-current="page">Operação Automática</a>
+        <a href="/superlogica">Superlógica</a>
+      </nav>
+    </div>
+  </header>
+  <main class="largura">
+    <section class="cabecalho-pagina" aria-labelledby="titulo">
+      <h1 id="titulo">Operação Automática</h1>
+      <p>Planejamento somente leitura, fila persistente com pausa/retomada, autoajustes seguros e relatórios HTML/CSV locais (sem escrita no Superlógica).</p>
+    </section>
+
+    <section class="kpis" aria-label="Resumo da rodada atual">
+      <article class="kpi-card">
+        <span class="kpi-rotulo">Total na fila</span>
+        <strong id="op-kpi-total" class="kpi-valor">0</strong>
+      </article>
+      <article class="kpi-card kpi-salvos">
+        <span class="kpi-rotulo">Prontos p/ anexar</span>
+        <strong id="op-kpi-validados" class="kpi-valor">0</strong>
+      </article>
+      <article class="kpi-card kpi-em-dia">
+        <span class="kpi-rotulo">Em dia / Pagos</span>
+        <strong id="op-kpi-ok" class="kpi-valor">0</strong>
+      </article>
+      <article class="kpi-card kpi-pendentes">
+        <span class="kpi-rotulo">Revisão / Pendências</span>
+        <strong id="op-kpi-pendencias" class="kpi-valor">0</strong>
+      </article>
+    </section>
+
+    <div class="painel-superior">
+      <aside class="conexao" aria-labelledby="titulo-controle-op">
+        <div>
+          <h2 id="titulo-controle-op">Controle da rodada</h2>
+          <p id="op-resumo-status">Carregando estado da fila persistente…</p>
+          <div class="op-progresso-wrap" id="op-progresso-wrap" hidden>
+            <div class="op-progresso-barra"><div id="op-progresso-fill" class="op-progresso-fill"></div></div>
+            <span id="op-progresso-texto" class="op-progresso-texto">0 / 0</span>
+          </div>
+        </div>
+        <div class="acoes-conexao">
+          <span class="estado" id="op-badge-status" role="status">Ocioso</span>
+          <label class="op-mes-label">Mês <input id="op-mes" type="month" aria-label="Mês de referência"></label>
+          <button id="op-planejar" class="secundario" type="button">Planejar (sem captura)</button>
+          <button id="op-iniciar-piloto" type="button">Iniciar piloto (até 3)</button>
+          <button id="op-iniciar-auto" class="secundario" type="button" hidden>Iniciar completo</button>
+          <button id="op-pausar" class="secundario" type="button" hidden>Pausar</button>
+          <button id="op-retomar" type="button" hidden>Retomar</button>
+          <button id="op-cancelar" class="secundario botao-perigo" type="button" hidden>Cancelar</button>
+        </div>
+        <p id="op-retorno" class="retorno" role="status" hidden></p>
+      </aside>
+
+      <section class="cadastro destino-faturas" aria-labelledby="titulo-saida-op">
+        <h2 id="titulo-saida-op">Saída, relatórios e backup portável</h2>
+        <p>Pasta de PDFs: <code id="op-pasta-saida">—</code></p>
+        <p>Relatórios gerados sem credenciais (HTML e CSV prontos para conferência manual).</p>
+        <div class="acoes-conexao op-acoes-saida">
+          <button id="op-abrir-pasta" class="secundario" type="button">Abrir pasta de faturas</button>
+          <a id="op-baixar-html" class="link-arquivo" href="#" hidden>Baixar relatório HTML</a>
+          <a id="op-baixar-csv" class="link-arquivo" href="#" hidden>Baixar relatório CSV</a>
+          <button id="op-backup" class="secundario" type="button">Backup portável (SQLite)</button>
+        </div>
+        <p id="op-backup-retorno" class="retorno" role="status" hidden></p>
+      </section>
+    </div>
+
+    <details class="cadastro" id="op-config-box">
+      <summary>Configuração de horários, lotes e liberação do piloto</summary>
+      <form id="op-config-form" class="op-config-grid">
+        <label>Horários planejados (HH:MM separados por vírgula)
+          <input id="cfg-horarios" type="text" placeholder="08:30, 14:00" maxlength="60">
+        </label>
+        <label>Lote inicial
+          <input id="cfg-lote-inicial" type="number" min="1" max="50" value="5">
+        </label>
+        <label>Lote máximo
+          <input id="cfg-lote-max" type="number" min="1" max="100" value="15">
+        </label>
+        <label>Máx. retentativas
+          <input id="cfg-tentativas" type="number" min="1" max="5" value="2">
+        </label>
+        <label>Espera base backoff (s)
+          <input id="cfg-espera" type="number" min="0.2" max="30" step="0.5" value="2">
+        </label>
+        <label class="op-check-label">
+          <input id="cfg-piloto-aprovado" type="checkbox">
+          <span>Piloto de até 3 matrículas validado (libera modo completo)</span>
+        </label>
+        <label class="op-check-label">
+          <input id="cfg-agendamento" type="checkbox">
+          <span>Ativar agendamento automático nos horários acima (requer piloto aprovado)</span>
+        </label>
+        <div class="op-config-acoes">
+          <button type="submit">Salvar configuração</button>
+          <span id="cfg-retorno" class="retorno" role="status" hidden></span>
+        </div>
+      </form>
+    </details>
+
+    <section class="lista" aria-labelledby="titulo-fila-op">
+      <div class="lista-topo">
+        <div>
+          <h2 id="titulo-fila-op">Fila persistente da rodada</h2>
+          <p id="op-meta-rodada">Nenhuma rodada planejada ainda. Clique em "Planejar (sem captura)" para iniciar.</p>
+        </div>
+        <div class="filtros-estado" id="op-filtros-estado" role="group" aria-label="Filtrar fila por situação">
+          <button class="filtro-chip ativo" type="button" data-op-filtro="todos">Todos</button>
+          <button class="filtro-chip" type="button" data-op-filtro="baixado_validado">Prontos p/ anexar</button>
+          <button class="filtro-chip" type="button" data-op-filtro="revisao">Divergências / Falhas</button>
+          <button class="filtro-chip" type="button" data-op-filtro="aguardando_anexo">Aguardando</button>
+          <button class="filtro-chip" type="button" data-op-filtro="em_dia_confirmado">Em dia</button>
+          <button class="filtro-chip" type="button" data-op-filtro="concluidos_sl">Pagos / Anexados</button>
+        </div>
+      </div>
+      <div class="tabela-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Condomínio</th>
+              <th scope="col">Matrícula</th>
+              <th scope="col">Superlógica (Paga / Anexada)</th>
+              <th scope="col">Ref. / Venc.</th>
+              <th scope="col">Valor</th>
+              <th scope="col">Status</th>
+              <th scope="col">Motivo / Caminho</th>
+            </tr>
+          </thead>
+          <tbody id="op-tabela-tarefas">
+            <tr><td colspan="7" class="vazio">Nenhuma tarefa na fila atual.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="painel-superior">
+      <section class="cadastro" aria-labelledby="titulo-eventos-op">
+        <h2 id="titulo-eventos-op">Autoajustes, pausas e eventos</h2>
+        <ul id="op-lista-eventos" class="op-lista-simples">
+          <li>Sem eventos registrados.</li>
+        </ul>
+      </section>
+      <section class="cadastro" aria-labelledby="titulo-historico-op">
+        <h2 id="titulo-historico-op">Histórico de rodadas</h2>
+        <ul id="op-lista-historico" class="op-lista-simples">
+          <li>Nenhuma rodada registrada.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

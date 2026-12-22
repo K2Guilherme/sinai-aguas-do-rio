@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/app.css">
+  <script defer src="/static/app.js"></script>
+  <title>Captura de faturas · Sinai Connect</title>
+</head>
+<body>
+  <header class="topo">
+    <div class="largura navegacao">
+      <a class="marca" href="/">
+        <svg class="marca-icone" viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true">
+          <path d="M12 2.5C12 2.5 5.5 9.8 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 9.8 12 2.5 12 2.5Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+          <path d="M9.5 15.2a2.8 2.8 0 0 0 2.8 2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+        Sinai <span>Connect</span>
+      </a>
+      <nav class="nav-pills" aria-label="Menu principal"><a href="/" aria-current="page">Captura de faturas</a><a href="/operacao">Operação Automática</a><a href="/superlogica">Superlógica</a></nav>
+    </div>
+  </header>
+  <main class="largura">
+    <section class="cabecalho-pagina" aria-labelledby="titulo">
+      <h1 id="titulo">Captura de faturas</h1>
+      <p>Cadastre os condomínios e selecione as matrículas da Águas do Rio que deseja consultar.</p>
+    </section>
+    <section class="kpis" aria-label="Resumo da operação">
+      <article class="kpi-card">
+        <span class="kpi-rotulo">Total cadastradas</span>
+        <strong id="kpi-total" class="kpi-valor">0</strong>
+      </article>
+      <article class="kpi-card kpi-salvos">
+        <span class="kpi-rotulo">PDFs salvos</span>
+        <strong id="kpi-salvos" class="kpi-valor">0</strong>
+      </article>
+      <article class="kpi-card kpi-em-dia">
+        <span class="kpi-rotulo">Em dia</span>
+        <strong id="kpi-em-dia" class="kpi-valor">0</strong>
+      </article>
+      <article class="kpi-card kpi-pendentes">
+        <span class="kpi-rotulo">Pendentes</span>
+        <strong id="kpi-pendentes" class="kpi-valor">0</strong>
+      </article>
+    </section>
+    <div class="painel-superior">
+      <aside class="conexao" aria-labelledby="titulo-conexao">
+        <div>
+          <h2 id="titulo-conexao">Águas do Rio</h2>
+          <p id="conexao-texto">Verificando a disponibilidade da captura…</p>
+        </div>
+        <div class="acoes-conexao">
+          <span class="estado" id="conexao-estado" role="status">Verificando</span>
+          <select id="portal-navegadores" aria-label="Quantidade de navegadores simultâneos" title="Perfis isolados do Edge com logins salvos" hidden>
+            <option value="1">1 navegador</option>
+            <option value="2">2 navegadores</option>
+            <option value="3">3 navegadores</option>
+          </select>
+          <button id="portal-abrir" class="secundario" type="button" hidden>Abrir portal</button>
+          <button id="portal-esconder" class="secundario" type="button" hidden>Minimizar portal</button>
+          <button id="portal-fechar" class="secundario" type="button" hidden>Fechar portal</button>
+        </div>
+      </aside>
+      <section class="cadastro destino-faturas" aria-labelledby="titulo-pasta">
+        <h2 id="titulo-pasta">Pasta de destino das faturas</h2>
+        <p>Os arquivos são salvos em subpastas por condomínio no formato <code>CONDOMÍNIO - REF MM-AAAA - VENC DD-MM-AAAA - MATRÍCULA.pdf</code>.</p>
+        <form id="pasta-form">
+          <div class="campos-pasta">
+            <label>Pasta raiz <input id="pasta-destino" name="pasta" type="text" maxlength="500" autocomplete="off" required></label>
+            <button id="pasta-escolher" class="secundario" type="button">Escolher pasta…</button>
+            <button id="pasta-salvar" type="submit">Salvar pasta</button>
+            <button id="pasta-abrir" class="secundario" type="button">Abrir pasta</button>
+            <button id="pasta-padrao" class="secundario" type="button" hidden>Usar padrão</button>
+          </div>
+        </form>
+        <p id="pasta-retorno" class="retorno" role="status" hidden></p>
+      </section>
+    </div>
+    <div class="painel-ferramentas">
+      <section class="cadastro sincronizacao" aria-labelledby="titulo-sync">
+        <h2 id="titulo-sync">Sincronizar do Superlógica</h2>
+        <p>Escolha um condomínio ou todos para importar as matrículas de água do cadastro e das despesas.</p>
+        <form id="sync-form">
+          <div class="campos-sync">
+            <label>Condomínio <select id="sync-condominio" required disabled><option value="">Selecione um condomínio</option></select></label>
+            <label>Vencimento de <input id="sync-inicio" type="date" required></label>
+            <label>Vencimento até <input id="sync-fim" type="date" required></label>
+            <button id="sync-botao" type="submit" disabled>Sincronizar matrículas</button>
+            <button id="sync-cancelar" class="secundario botao-perigo" type="button" hidden>Cancelar</button>
+          </div>
+        </form>
+        <p id="sync-retorno" class="retorno" role="status">Verificando a conexão com o Superlógica…</p>
+        <a id="sync-conectar" href="/superlogica" hidden>Conectar Superlógica</a>
+        <details id="sync-pendencias" hidden>
+          <summary>Conferir detalhes e condomínios sem matrícula</summary>
+          <div class="tabela-wrap revisao-wrap">
+            <table class="tabela-revisao">
+              <thead><tr><th scope="col">Condomínio</th><th scope="col">Situação</th><th scope="col">Detalhe</th></tr></thead>
+              <tbody id="sync-detalhes"></tbody>
+            </table>
+          </div>
+        </details>
+        <div class="fila-sem-anexo">
+          <p class="rotulo-bloco">Fila diária · despesas de água sem anexo</p>
+          <div class="campos-anexo">
+            <label>Mês de vencimento <input id="anexo-mes" type="month" aria-label="Mês de vencimento sem anexo"></label>
+            <button id="anexo-botao" class="secundario" type="button" disabled>Selecionar sem anexo</button>
+          </div>
+          <p id="anexo-retorno" class="retorno" role="status" hidden></p>
+        </div>
+      </section>
+      <details class="cadastro cadastro-manual" aria-labelledby="titulo-form">
+        <summary id="titulo-form">Cadastrar matrícula manualmente</summary>
+        <form id="cadastro" class="campos-cadastro-manual">
+          <label for="cadastro-condominio-sl">Vincular ao Superlógica (opcional)
+            <select id="cadastro-condominio-sl" name="id_condominio"><option value="">Digitar nome manualmente</option></select>
+          </label>
+          <label for="condominio">Condomínio
+            <input id="condominio" name="condominio" autocomplete="off" maxlength="120" required>
+          </label>
+          <label for="matricula">Matrícula da Águas do Rio
+            <input id="matricula" name="matricula" autocomplete="off" inputmode="numeric" maxlength="23" required>
+          </label>
+          <button type="submit">Salvar matrícula</button>
+        </form>
+        <p id="cadastro-retorno" class="retorno" role="status" hidden></p>
+      </details>
+      <details class="cadastro cadastro-manual ia-config" aria-labelledby="titulo-ia">
+        <summary id="titulo-ia">Assistente IA de recuperação (Gemini) <span id="ia-badge" class="origem-cadastro">Desativado</span></summary>
+        <p class="ia-desc">Opcional · Só é acionada quando algum popup ou banner novo trava a consulta na Agência Virtual (custo zero no fluxo normal). A chave fica criptografada neste computador.</p>
+        <form id="ia-form" class="campos-ia">
+          <label for="ia-chave">Chave da API do Google Gemini
+            <input id="ia-chave" name="api_key" type="password" placeholder="Cole sua Gemini API Key (AIza…)" autocomplete="off" maxlength="256" required>
+          </label>
+          <button id="ia-salvar" type="submit">Salvar chave</button>
+          <button id="ia-remover" class="secundario botao-perigo" type="button" hidden>Remover chave</button>
+        </form>
+        <p id="ia-retorno" class="retorno" role="status" hidden></p>
+      </details>
+    </div>
+    <section class="cadastro consulta-faturas-salvas" aria-labelledby="titulo-faturas-salvas">
+      <div class="lista-topo">
+        <div>
+          <h2 id="titulo-faturas-salvas">Faturas salvas por condomínio</h2>
+          <p id="faturas-salvas-resumo" aria-live="polite">Digite o nome do condomínio ou a matrícula para localizar e abrir os PDFs e comprovantes salvos.</p>
+        </div>
+        <div class="acoes-conexao">
+          <select id="faturas-salvas-tipo" aria-label="Tipo de arquivo">
+            <option value="todos">PDF e TXT</option>
+            <option value="pdf">Somente PDF</option>
+            <option value="txt">Somente TXT</option>
+          </select>
+          <label class="op-check-inline">
+            <input id="faturas-salvas-historico" type="checkbox" checked>
+            <span>Incluir histórico</span>
+          </label>
+          <button id="faturas-salvas-atualizar" class="secundario" type="button">Atualizar</button>
+        </div>
+      </div>
+      <div class="campos-faturas-salvas">
+        <input id="faturas-salvas-busca" type="search" placeholder="Buscar condomínio ou matrícula (ex.: Florânia, Maturacá, 400157020)…" aria-label="Buscar faturas salvas por condomínio ou matrícula">
+        <button id="faturas-salvas-limpar" class="secundario" type="button" hidden>Limpar</button>
+      </div>
+      <div class="tabela-wrap" id="faturas-salvas-wrap" hidden>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Condomínio</th>
+              <th scope="col">Matrícula</th>
+              <th scope="col">Ref. / Vencimento</th>
+              <th scope="col">Arquivo</th>
+              <th scope="col"><span class="so-leitor">Ações</span></th>
+            </tr>
+          </thead>
+          <tbody id="faturas-salvas-lista"></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="lista" aria-labelledby="titulo-lista">
+      <div class="lista-topo">
+        <div>
+          <h2 id="titulo-lista">Matrículas cadastradas</h2>
+          <p id="contador" aria-live="polite">Carregando…</p>
+        </div>
+        <div class="lista-acoes">
+          <div class="ciclo-controle">
+            <label class="so-leitor" for="ciclo-mes">Mês do novo ciclo</label>
+            <input id="ciclo-mes" type="month" aria-label="Mês do novo ciclo" title="Mês de referência do novo ciclo">
+            <button id="ciclo-resetar" class="secundario" type="button">Resetar ciclo</button>
+          </div>
+          <button id="buscar-cancelar" class="secundario botao-perigo" type="button" hidden>Cancelar busca</button>
+          <button id="buscar" type="button" disabled aria-describedby="conexao-texto">Buscar faturas</button>
+        </div>
+      </div>
+      <div class="tabela-barra">
+        <input id="filtro-busca" type="search" placeholder="Filtrar por condomínio ou matrícula…" aria-label="Filtrar matrículas">
+        <div class="filtros-status" role="group" aria-label="Filtrar por situação">
+          <button type="button" class="chip-filtro" data-filtro="todos" aria-pressed="true">Todas</button>
+          <button type="button" class="chip-filtro" data-filtro="salvo" aria-pressed="false">PDF salvo</button>
+          <button type="button" class="chip-filtro" data-filtro="em_dia" aria-pressed="false">Em dia</button>
+          <button type="button" class="chip-filtro" data-filtro="pendente" aria-pressed="false">Pendentes</button>
+        </div>
+      </div>
+      <div class="feedback" id="busca-retorno" role="status" hidden></div>
+      <ul id="resultados" class="resultados" aria-label="Resultados da última busca" hidden></ul>
+      <div id="lista-vazia" class="lista-vazia" hidden></div>
+      <input id="upload-pdf-input" type="file" accept="application/pdf,.pdf" hidden>
+      <div class="tabela-wrap" id="tabela-wrap" hidden>
+        <table>
+          <thead><tr><th scope="col"><input id="todas" type="checkbox" aria-label="Selecionar todas"></th><th scope="col">Condomínio</th><th scope="col">Matrícula</th><th scope="col">Última busca</th><th scope="col"><span class="so-leitor">Ações</span></th></tr></thead>
+          <tbody id="matriculas"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

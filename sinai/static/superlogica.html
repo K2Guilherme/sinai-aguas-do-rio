@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Despesas e matrículas · Sinai Connect</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/app.css">
+  <script defer src="/static/superlogica.js"></script>
+</head>
+<body>
+  <header class="topo">
+    <div class="largura navegacao">
+      <a class="marca" href="/">
+        <svg class="marca-icone" viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true">
+          <path d="M12 2.5C12 2.5 5.5 9.8 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 9.8 12 2.5 12 2.5Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+          <path d="M9.5 15.2a2.8 2.8 0 0 0 2.8 2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+        Sinai <span>Connect</span>
+      </a>
+      <nav class="nav-pills" aria-label="Menu principal"><a href="/">Captura de faturas</a><a href="/operacao">Operação Automática</a><a href="/superlogica" aria-current="page">Superlógica</a></nav>
+    </div>
+  </header>
+  <main class="largura">
+    <section class="cabecalho-pagina" aria-labelledby="titulo">
+      <h1 id="titulo">Despesas e matrículas</h1>
+      <p>Consulte os lançamentos por condomínio e confira os vínculos com a Águas do Rio.</p>
+    </section>
+    <aside class="conexao" aria-label="Conexão Superlógica">
+      <div><h2>Superlógica</h2><p id="sl-status" role="status">Verificando conexão…</p></div>
+      <div class="acoes-conexao">
+        <button id="sl-desconectar" class="secundario botao-perigo" type="button" hidden>Desconectar</button>
+        <button id="sl-conectar" class="secundario" type="button" aria-expanded="false" aria-controls="sl-credenciais">Conectar Superlógica</button>
+      </div>
+    </aside>
+    <section id="sl-credenciais" class="cadastro credenciais" aria-labelledby="sl-cred-titulo" hidden>
+      <h2 id="sl-cred-titulo">Conexão com o Superlógica</h2>
+      <p>Informe os dois tokens gerados no Superlógica. As credenciais ficam salvas de forma criptografada neste computador.</p>
+      <form id="sl-form-credenciais">
+        <div class="campos-credenciais">
+          <label>App Token <input name="app_token" type="password" autocomplete="off" maxlength="512" required></label>
+          <label>Access Token <input name="access_token" type="password" autocomplete="off" maxlength="512" required></label>
+        </div>
+        <button type="submit">Testar e conectar</button>
+        <p id="sl-cred-retorno" class="retorno" role="status" hidden></p>
+      </form>
+    </section>
+    <section class="lista consulta" aria-labelledby="titulo-consulta">
+      <div class="filtros">
+        <h2 id="titulo-consulta">Consultar despesas</h2>
+        <form id="sl-form-consulta">
+          <div class="campos-consulta">
+            <label>Condomínio <select id="sl-condominio" required disabled><option value="">Selecione um condomínio</option></select></label>
+            <label>De <input id="sl-inicio" type="date" required></label>
+            <label>Até <input id="sl-fim" type="date" required></label>
+            <button id="sl-buscar" type="submit" disabled>Consultar</button>
+          </div>
+        </form>
+      </div>
+      <div class="vinculo-agua" id="sl-vinculo" hidden>
+        <div class="vinculo-cabecalho">
+          <div>
+            <h3>Matrículas da Águas do Rio</h3>
+            <p id="sl-matriculas" aria-live="polite"></p>
+          </div>
+          <button id="sl-importar" class="secundario" type="button">Importar matrículas para captura</button>
+        </div>
+        <p id="sl-importar-retorno" class="retorno" role="status" hidden></p>
+        <a id="sl-ir-captura" class="vinculo-link link-arquivo" href="/" hidden>Ir para Captura de faturas</a>
+      </div>
+      <div id="sl-retorno" class="feedback" role="status" hidden></div>
+      <div class="tabela-wrap" id="sl-tabela" hidden>
+        <table class="despesas">
+          <thead><tr><th scope="col">Despesa</th><th scope="col">Favorecido</th><th scope="col">Competência</th><th scope="col">Vencimento</th><th scope="col">Valor</th><th scope="col">Situação</th><th scope="col">Matrícula de água</th></tr></thead>
+          <tbody id="sl-linhas"></tbody>
+        </table>
+      </div>
+      <div class="rodape-tabela" id="sl-paginacao" hidden>
+        <button id="sl-anterior" class="secundario" type="button">Anterior</button>
+        <span id="sl-pagina" aria-live="polite"></span>
+        <button id="sl-proxima" class="secundario" type="button">Próxima</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
