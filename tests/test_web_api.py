@@ -809,7 +809,7 @@ class WebApiTests(unittest.TestCase):
         estado = self.client.get('/api/buscas/atual').json()
         self.assertFalse(estado['ativo'])
         item = estado['itens'][0]
-        self.assertEqual(item['estado'], 'salvo')
+        self.assertEqual(item['estado'], 'em_dia')
         self.assertEqual(
             item['mensagem'],
             'Já possui arquivo anexado no Superlógica (12/2026). Sem novas faturas futuras no portal.',
@@ -1521,6 +1521,62 @@ class WebApiTests(unittest.TestCase):
         # Path traversal bloqueado (404)
         res_trav = self.client.get('/api/faturas/arquivo?caminho=../../sinai.sqlite3')
         self.assertEqual(res_trav.status_code, 404)
+
+    def test_mensagem_sem_faturas_e_busca_avisam_outras_faturas_em_aberto(self):
+        from sinai.sessao_portal import mensagem_sem_faturas
+
+        abertas = [{
+            'referencia': '2026-12',
+            'vencimento': '2026-12-31',
+            'valor': 'R$ 7.052,19',
+            'atrasada': False,
+        }]
+        msg = mensagem_sem_faturas(
+            {'ultima_ref_paga': '2026-12', 'proxima_ref': '2027-01', 'proximo_venc': '2027-01'},
+            ('2026-12', '2027-01'),
+            faturas_abertas=abertas,
+        )
+        self.assertIn('Sem fatura em aberto para 01/2027', msg)
+        self.assertIn('Atenção: também há 1 fatura em aberto no portal', msg)
+        self.assertIn('12/2026', msg)
+        self.assertIn('31/12/2026', msg)
+        self.assertIn('R$ 7.052,19', msg)
+
+        # Também avisa quando 1 PDF é salvo e resta outra fatura a vencer em aberto no portal
+        trabalho = {
+            'id': 'busca-extra-aberta',
+            'ativo': True,
+            'itens': [{
+                'matricula': '401888671',
+                'condominio': 'CONDOMÍNIO EDIFÍCIO D. MOURJON',
+                'estado': 'aguardando',
+                'mensagem': 'Na fila.',
+            }],
+        }
+        web.busca_atual = trabalho
+
+        def fake_capturar(matricula, condominio, destino, alvo=None):
+            pasta = destino / condominio
+            pasta.mkdir(parents=True, exist_ok=True)
+            arq = pasta / 'CONDOMÍNIO EDIFÍCIO D. MOURJON - REF 01-2027 - VENC 20-01-2027 - 401888671.pdf'
+            arq.write_bytes(b'%PDF-1.4 teste')
+            web.sessao_portal._ultimos_resumos[matricula] = {
+                'cartoes': [
+                    {'referencia': '2027-01', 'vencimento': '2027-01-20', 'valor': 'R$ 500,00', 'atrasada': False},
+                    *abertas,
+                ],
+                'vencidas': [],
+            }
+            return [arq]
+
+        with patch.object(web, 'capturar_fatura', side_effect=fake_capturar):
+            web.executar_busca(trabalho)
+
+        item = self.client.get('/api/buscas/atual').json()['itens'][0]
+        self.assertEqual(item['estado'], 'salvo')
+        self.assertIn('Atenção: também há 1 fatura em aberto no portal', item['mensagem'])
+        self.assertIn('R$ 7.052,19', item['mensagem'])
+        self.assertNotIn('R$ 500,00', item['mensagem'])
 
 
 if __name__ == '__main__':

@@ -67,6 +67,20 @@ CAMPOS_TEXTO_MATRICULA = (
     'st_complemento_cond', 'st_observacao_cond',
 )
 PALAVRAS_AGUA = re.compile(r'\b(?:agua|aguas|esgoto|aegea|aguasdorio|cedae|hidrometro|saneamento)\b')
+PALAVRAS_AGUA_FORTE = re.compile(r'\b(?:aguas\s+do\s+rio|aguasdorio|cedae|aegea|esgoto|saneamento|hidrometro)\b')
+PALAVRAS_FALSO_AGUA = re.compile(
+    r'\b(?:'
+    r'bomba[s]?\s+(?:d\s*|de\s+)?agua|'
+    r'caixa[s]?\s+(?:d\s*|de\s+)?agua|'
+    r'cisterna|'
+    r'agua\s+mineral|'
+    r'galao\s+(?:de\s+)?agua|'
+    r'filtro\s+(?:de\s+)?agua|'
+    r'bebedouro|'
+    r'manutencao\s+(?:das?\s+)?bomba[s]?|'
+    r'limpeza\s+(?:de\s+|da\s+)?caixa'
+    r')\b'
+)
 PALAVRAS_OUTRO = re.compile(r'\b(?:gas|energia|eletrica)\b')
 CHAVES_MATRICULA = ('matricula', 'hidrometro', 'medidor', 'instalacao')
 CHAVES_ANINHADAS = re.compile(r'consum|medic|fornecedor|apropriac|agua|parcela|iten|detalhe|conta|rateio|despesa')
@@ -131,6 +145,10 @@ def eh_contexto_agua(dados: dict, contexto_agua: bool = False) -> bool:
         return False
     contexto = ' '.join(str(dados.get(k, '')) for k in CAMPOS_DESCRITIVOS)
     palavras = normalizar_nome(contexto)
+    if PALAVRAS_AGUA_FORTE.search(palavras):
+        return True
+    if PALAVRAS_FALSO_AGUA.search(palavras):
+        return False
     explicit_agua = bool(PALAVRAS_AGUA.search(palavras))
     explicit_outro = bool(PALAVRAS_OUTRO.search(palavras))
     return explicit_agua or (contexto_agua and not explicit_outro)
@@ -457,6 +475,7 @@ def despesa_agua_ja_anexada(
     fim = date(ano, mes, calendar.monthrange(ano, mes)[1])
 
     ids_vistos: set[str] = set()
+    todas_agua: list[dict] = []
     for pagina in range(1, 11):
         try:
             resposta = cliente.despesas(id_condominio, inicio, fim, pagina)
@@ -468,15 +487,27 @@ def despesa_agua_ja_anexada(
             break
         ids_vistos.update(ids_pagina)
         for item in itens:
-            if item.get('eh_agua') is not True or item.get('tem_anexo') is not True:
-                continue
-            matriculas_item = item.get('matriculas') or ()
-            if matricula_norm in matriculas_item or (unica_matricula and not matriculas_item):
-                return {
-                    'mes': mes_alvo,
-                    'descricao': item.get('descricao'),
-                    'vencimento': item.get('vencimento'),
-                }
+            if item.get('eh_agua') is True:
+                todas_agua.append(item)
         if not itens or not resposta.get('tem_proxima'):
             break
+
+    exatas = [it for it in todas_agua if matricula_norm in (it.get('matriculas') or ())]
+    if exatas:
+        anexada = next((it for it in exatas if it.get('tem_anexo') is True), None)
+        if anexada:
+            return {
+                'mes': mes_alvo,
+                'descricao': anexada.get('descricao'),
+                'vencimento': anexada.get('vencimento'),
+            }
+        return None
+
+    genericas = [it for it in todas_agua if not (it.get('matriculas') or ())]
+    if unica_matricula and genericas and all(it.get('tem_anexo') is True for it in genericas):
+        return {
+            'mes': mes_alvo,
+            'descricao': genericas[0].get('descricao'),
+            'vencimento': genericas[0].get('vencimento'),
+        }
     return None

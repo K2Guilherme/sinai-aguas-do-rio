@@ -80,7 +80,22 @@ MSG_LOGIN_NECESSARIO = (
 )
 
 
-def mensagem_sem_faturas(alvo: dict | None, permitidas: tuple[str, ...]) -> str:
+def formatar_faturas_abertas_aviso(cartoes: list[dict] | None) -> str:
+    itens = [c for c in (cartoes or ()) if isinstance(c, dict)]
+    if not itens:
+        return ''
+    detalhes = '; '.join(formatar_resumo_fatura(c) for c in itens[:4])
+    if len(itens) > 4:
+        detalhes += '…'
+    rot = '1 fatura' if len(itens) == 1 else f'{len(itens)} faturas'
+    return f'Atenção: também há {rot} em aberto no portal ({detalhes}).'
+
+
+def mensagem_sem_faturas(
+    alvo: dict | None,
+    permitidas: tuple[str, ...],
+    faturas_abertas: list[dict] | None = None,
+) -> str:
     if alvo:
         ref_base = alvo.get('proxima_ref') or alvo.get('proximo_venc')
         if ref_base:
@@ -97,8 +112,11 @@ def mensagem_sem_faturas(alvo: dict | None, permitidas: tuple[str, ...]) -> str:
                 else ''
             )
         )
-        return f'Sem fatura em aberto para {alvo_lbl}' + (f' (última paga: {ult_lbl}).' if ult_lbl else '.')
-    return f'Sem faturas no período ({formatar_janela_referencias(permitidas)}).'
+        base = f'Sem fatura em aberto para {alvo_lbl}' + (f' (última paga: {ult_lbl}).' if ult_lbl else '.')
+    else:
+        base = f'Sem faturas no período ({formatar_janela_referencias(permitidas)}).'
+    aviso = formatar_faturas_abertas_aviso(faturas_abertas)
+    return f'{base} {aviso}' if aviso else base
 
 
 class CapturaPendente(Exception):
@@ -1218,7 +1236,7 @@ class SessaoPortal:
             pendencia_vencida = erro_vencidas_fora_periodo()
             if pendencia_vencida is not None:
                 raise pendencia_vencida
-            raise SemFaturas(mensagem_sem_faturas(alvo, permitidas))
+            raise SemFaturas(mensagem_sem_faturas(alvo, permitidas, faturas_abertas=resumos_cartoes))
 
         exec_info['etapa'] = 'baixar PDF da fatura'
         salvos_na_pasta = pdfs_salvos_da_matricula(destino, condominio, matricula)
@@ -1280,7 +1298,7 @@ class SessaoPortal:
             pendencia_vencida = erro_vencidas_fora_periodo()
             if pendencia_vencida is not None:
                 raise pendencia_vencida
-            raise SemFaturas(mensagem_sem_faturas(alvo, permitidas))
+            raise SemFaturas(mensagem_sem_faturas(alvo, permitidas, faturas_abertas=resumos_cartoes))
         return salvos
 
     def _capturar_sync(

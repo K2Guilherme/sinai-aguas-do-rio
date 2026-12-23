@@ -53,7 +53,12 @@ from sinai.operacao import (
     salvar_config_operacao,
 )
 from sinai.seguranca import desproteger_texto, dpapi_disponivel, proteger_texto
-from sinai.sessao_portal import MAX_NAVEGADORES_PARALELOS, pool_portal, sessao_portal
+from sinai.sessao_portal import (
+    MAX_NAVEGADORES_PARALELOS,
+    formatar_faturas_abertas_aviso,
+    pool_portal,
+    sessao_portal,
+)
 from sinai.sincronizacao import coletar_matriculas_lote, coletar_pendentes_sem_anexo
 from sinai.superlogica import (
     FalhaSuperlogica,
@@ -1238,13 +1243,18 @@ def _processar_item_busca(
             mensagem = base_msg
     except SemFaturas as resultado:
         if anexada_no_ciclo_atual:
-            estado = 'salvo'
+            if ja_salvo:
+                estado = 'salvo'
+                nome_arquivo = ja_salvo.relative_to(raiz).as_posix()
+                nomes_arquivos = [nome_arquivo]
+            else:
+                estado = 'em_dia'
+                nome_arquivo = None
+                nomes_arquivos = []
             mensagem = (
                 f'Já possui arquivo anexado no Superlógica ({formatar_mes_br(mes_anexado)}). '
                 'Sem novas faturas futuras no portal.'
             )
-            nome_arquivo = ja_salvo.relative_to(raiz).as_posix() if ja_salvo else None
-            nomes_arquivos = [nome_arquivo] if nome_arquivo else []
         elif ja_salvo:
             estado = 'salvo'
             mensagem = 'PDF já salvo na pasta do condomínio. Sem novas faturas futuras no portal.'
@@ -1360,6 +1370,18 @@ def _processar_item_busca(
                 )
             else:
                 mensagem = f'{mensagem} Atenção: {rot} no portal ({detalhe_venc}).'
+
+    cartoes_portal = [
+        dict(c) for c in ((resumo_portal or {}).get('cartoes') or ())
+        if isinstance(c, dict)
+    ]
+    outras_abertas = [
+        c for c in cartoes_portal
+        if (c.get('referencia'), c.get('vencimento')) not in pares_baixados
+        and not c.get('atrasada')
+    ]
+    if outras_abertas and 'em aberto no portal' not in mensagem:
+        mensagem = f'{mensagem} {formatar_faturas_abertas_aviso(outras_abertas)}'
 
     vencidas_json = json.dumps(vencidas_item, ensure_ascii=False) if vencidas_item else None
 

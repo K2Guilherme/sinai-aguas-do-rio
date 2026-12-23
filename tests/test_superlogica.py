@@ -830,6 +830,63 @@ class DespesaAguaJaAnexadaTests(unittest.TestCase):
             despesa_agua_ja_anexada(FakeClienteErro(), 20, '400159783', hoje=date(2026, 12, 9))
         )
 
+    def test_bomba_dagua_nao_eh_contexto_agua_e_nao_bloqueia_matricula_exata(self):
+        bomba = {
+            'id_despesa_des': '83125',
+            'dt_vencimento_pdes': '01/15/2027',
+            'apropriacao': [{
+                'st_descricao_cont': ' Bombas',
+                'st_complemento_apro': "referente a compra de equipamento para manutenção das bombas d'água",
+            }],
+            'arquivos': [{'id_arquivo_arq': '175970'}],
+        }
+        caixa = {
+            'st_descricao_des': "Limpeza de caixa d'água semestral",
+            'arquivos': [{'id_arquivo_arq': '1'}],
+        }
+        mineral = {
+            'st_descricao_des': 'Compra de água mineral para portaria',
+        }
+        agua_real = {
+            'id_despesa_des': '82631',
+            'dt_vencimento_pdes': '01/14/2027',
+            'apropriacao': [{
+                'st_descricao_cont': ' Agua-Esgoto',
+                'st_complemento_apro': 'MAT: 401102913-0/ CNPJ: 07.517.274/0001-00',
+            }],
+            'arquivos': [],
+        }
+
+        self.assertFalse(eh_contexto_agua(bomba))
+        self.assertFalse(eh_contexto_agua(caixa))
+        self.assertFalse(eh_contexto_agua(mineral))
+        self.assertTrue(eh_contexto_agua(agua_real))
+
+        generica_anexada = {
+            'id_despesa_des': '99999',
+            'dt_vencimento_pdes': '01/10/2027',
+            'apropriacao': [{
+                'st_descricao_cont': ' Agua-Esgoto',
+                'st_complemento_apro': 'Despesa geral sem matricula',
+            }],
+            'arquivos': [{'id_arquivo_arq': '555'}],
+        }
+
+        class FakeClienteMisto:
+            def despesas(self, condominio: int, inicio: date, fim: date, pagina: int) -> dict:
+                return {
+                    'despesas': [despesa(bomba), despesa(generica_anexada), despesa(agua_real)],
+                    'tem_proxima': False,
+                    'pagina': pagina,
+                }
+
+        alvo = {'proxima_ref': '2027-01', 'proximo_venc': '2027-01'}
+        self.assertIsNone(
+            despesa_agua_ja_anexada(
+                FakeClienteMisto(), 116, '401102913', unica_matricula=True, alvo=alvo, hoje=date(2026, 12, 23),
+            )
+        )
+
 
 if __name__ == '__main__':
     unittest.main()
