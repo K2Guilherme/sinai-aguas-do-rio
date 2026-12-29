@@ -1578,6 +1578,42 @@ class WebApiTests(unittest.TestCase):
         self.assertIn('R$ 7.052,19', item['mensagem'])
         self.assertNotIn('R$ 500,00', item['mensagem'])
 
+    def test_sessao_portal_estado_nao_bloqueia_durante_captura_ativa(self):
+        import threading
+        import time
+        from sinai.sessao_portal import SessaoPortal
+
+        sessao = SessaoPortal()
+        liberado = threading.Event()
+        iniciado = threading.Event()
+        sessao._context = object()
+        sessao._ultimo_estado = {
+            'disponivel': True,
+            'sessao_aberta': True,
+            'autenticado': True,
+            'url_portal': True,
+        }
+
+        def tarefa_lenta():
+            iniciado.set()
+            liberado.wait(5)
+            return 'ok'
+
+        t = threading.Thread(target=lambda: sessao._executar(tarefa_lenta), daemon=True)
+        t.start()
+        self.assertTrue(iniciado.wait(2))
+        try:
+            t0 = time.monotonic()
+            est = sessao.estado()
+            duracao = time.monotonic() - t0
+            self.assertLess(duracao, 0.3)
+            self.assertTrue(est['sessao_aberta'])
+            self.assertTrue(est['autenticado'])
+        finally:
+            liberado.set()
+            t.join(timeout=2)
+            sessao._context = None
+
 
 if __name__ == '__main__':
     unittest.main()

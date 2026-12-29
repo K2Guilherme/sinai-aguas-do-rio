@@ -194,6 +194,13 @@ class SessaoPortal:
         self._context = None
         self._page = None
         self._ultimos_resumos: dict[str, dict] = {}
+        self._ocupado = threading.Event()
+        self._ultimo_estado: dict = {
+            'disponivel': False,
+            'sessao_aberta': False,
+            'autenticado': False,
+            'url_portal': False,
+        }
 
     def limpar_resumo(self, matricula: str) -> None:
         self._ultimos_resumos.pop(matricula, None)
@@ -212,22 +219,31 @@ class SessaoPortal:
             if self._thread is None or not self._thread.is_alive():
                 fila: queue.Queue = queue.Queue()
                 self._fila = fila
-                self._thread = threading.Thread(target=self._loop_worker, args=(fila,), daemon=True)
+                self._thread = threading.Thread(
+                    target=self._loop_worker,
+                    args=(fila, self._ocupado),
+                    daemon=True,
+                )
                 self._thread.start()
             assert self._fila is not None
             return self._fila
 
     @staticmethod
-    def _loop_worker(fila: queue.Queue) -> None:
+    def _loop_worker(fila: queue.Queue, ocupado: threading.Event | None = None) -> None:
         while True:
             item = fila.get()
             if item is None:
                 break
             fn, retorno = item
+            if ocupado is not None:
+                ocupado.set()
             try:
                 retorno.put((True, fn()))
             except BaseException as erro:
                 retorno.put((False, erro))
+            finally:
+                if ocupado is not None:
+                    ocupado.clear()
 
     def _executar(self, fn):
         if threading.current_thread() is self._thread:
@@ -262,6 +278,12 @@ class SessaoPortal:
         self._context = None
         self._page = None
         self._ultimos_resumos: dict[str, dict] = {}
+        self._ultimo_estado = {
+            'disponivel': playwright_disponivel(),
+            'sessao_aberta': False,
+            'autenticado': False,
+            'url_portal': False,
+        }
 
     def limpar_resumo(self, matricula: str) -> None:
         self._ultimos_resumos.pop(matricula, None)
@@ -322,24 +344,36 @@ class SessaoPortal:
     def _estado_atual(self) -> dict:
         pagina = self._pagina_ativa()
         if pagina is None:
-            return {
+            est = {
                 'disponivel': playwright_disponivel(),
                 'sessao_aberta': False,
                 'autenticado': False,
                 'url_portal': False,
             }
+            self._ultimo_estado = est
+            return dict(est)
         try:
             partes = urlsplit(pagina.url)
         except Exception:
             partes = urlsplit('')
         url_portal = partes.hostname == PORTAL_HOST
         autenticado = url_portal and not partes.path.startswith('/entrar')
-        return {
+        est = {
             'disponivel': True,
             'sessao_aberta': True,
             'autenticado': autenticado,
             'url_portal': url_portal,
         }
+        self._ultimo_estado = est
+        return dict(est)
+
+    def _estado_cache(self) -> dict:
+        aberta = self._browser is not None or self._context is not None
+        est = dict(self._ultimo_estado)
+        est['disponivel'] = True if aberta else playwright_disponivel()
+        if aberta and not est.get('sessao_aberta'):
+            est['sessao_aberta'] = True
+        return est
 
     def estado(self) -> dict:
         if (
@@ -347,13 +381,32 @@ class SessaoPortal:
             and self._context is None
             and (self._thread is None or not self._thread.is_alive())
         ):
-            return {
+            est = {
                 'disponivel': playwright_disponivel(),
                 'sessao_aberta': False,
                 'autenticado': False,
                 'url_portal': False,
             }
-        return self._executar(self._estado_atual)
+            self._ultimo_estado = est
+            return dict(est)
+        if self._ocupado.is_set() or (
+            threading.current_thread() is not self._thread
+            and self._fila is not None
+            and not self._fila.empty()
+        ):
+            return self._estado_cache()
+        if threading.current_thread() is self._thread:
+            return self._estado_atual()
+        fila = self._garantir_thread()
+        retorno: queue.Queue = queue.Queue(maxsize=1)
+        fila.put((self._estado_atual, retorno))
+        try:
+            ok, valor = retorno.get(timeout=0.4)
+        except queue.Empty:
+            return self._estado_cache()
+        if ok:
+            return valor
+        raise valor
 
     def _abrir_sync(self, *, minimizado: bool = False, url: str = PORTAL_URL) -> dict:
         pagina = self._pagina_ativa()
