@@ -131,6 +131,32 @@ def playwright_disponivel() -> bool:
     return importlib.util.find_spec('playwright') is not None
 
 
+def _aguardar_loader_sumir(pagina, limite_s: float = 15.0) -> None:
+    """Aguarda o overlay de carregamento do portal Angular sumir antes de clicar."""
+    if pagina is None or not hasattr(pagina, 'locator'):
+        return
+    prazo = monotonic() + limite_s
+    seletor = 'div[data-id="loader"], .loader-container, app-lottie-animacao'
+    while monotonic() < prazo:
+        try:
+            loader = pagina.locator(seletor)
+            if loader.count() == 0:
+                return
+            visivel = False
+            for idx in range(min(loader.count(), 3)):
+                try:
+                    if loader.nth(idx).is_visible():
+                        visivel = True
+                        break
+                except Exception:
+                    continue
+            if not visivel:
+                return
+        except Exception:
+            return
+        sleep(0.25)
+
+
 def _clicar_seguro(
     locator,
     timeout: int | None = None,
@@ -147,18 +173,19 @@ def _clicar_seguro(
     except Exception:
         if pagina is None:
             raise
+        _aguardar_loader_sumir(pagina, limite_s=10.0)
         fechou = SessaoPortal._fechar_avisos_portal(pagina)
         if fechar_selecao:
             fechou = SessaoPortal._fechar_modal_selecao(pagina) or fechou
-        if fechou:
+        try:
             try:
-                try:
-                    locator.click(timeout=espera)
-                except TypeError:
-                    locator.click()
-                return
-            except Exception:
-                pass
+                locator.click(timeout=espera)
+            except TypeError:
+                locator.click()
+            return
+        except Exception:
+            if not fechou and fallback_ia is None:
+                raise
         if fallback_ia is None or not fallback_ia():
             raise
         try:
@@ -1305,6 +1332,7 @@ class SessaoPortal:
                     continue
             self._fechar_modal_selecao(pagina)
             self._fechar_avisos_portal(pagina)
+            _aguardar_loader_sumir(pagina, limite_s=15.0)
             _rolar_seguro(botao)
             with pagina.expect_download(timeout=TIMEOUT_DOWNLOAD_MS) as download_info:
                 _clicar_seguro(
